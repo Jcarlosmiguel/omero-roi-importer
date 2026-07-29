@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools"]
+
+[project]
+name = "omero-roi-importer"
+version = "0.1.0"
+description = "OMERO.web plugin: import ROIs from an OME-XML file, with a review/edit table before anything is written to OMERO"
+readme = "README.md"
+authors = [{name = "Joao Miguel"}]
+license = {file = "LICENSE"}
+keywords = ["omero", "omero-web"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Plugins",
+    "Framework :: Django",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">= 3.9"
+
+[project.urls]
+Repository = "https://github.com/Jcarlosmiguel/omero-roi-importer"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["omero_roi_importer*"]

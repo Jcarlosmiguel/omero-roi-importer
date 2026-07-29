@@ -1,0 +1,38 @@
+{% extends "webclient/base/base_container.html" %}
+
+{% block title %}ROI Importer{% endblock %}
+
+{% block center %}
+<style>
+  .roi-importer-wrap {
+    padding: 1.5rem;
+    max-width: 640px;
+  }
+  .roi-importer-wrap .field {
+    margin-bottom: 0.85rem;
+  }
+</style>
+
+<div class="roi-importer-wrap">
+  <h1>Import ROIs from OME-XML</h1>
+  <p>
+    Under development - upload/preview/commit not implemented yet.
+    See <code>notes/design.md</code> for the planned review-table flow.
+  </p>
+
+  {# TODO: real form - target Image ID, OME-XML file, optional source file
+     for the provenance hash check - posting to omero_roi_importer_preview.
+     See notes/design.md for the full field list and the preview/commit
+     table design. #}
+  <form method="post" action="{% url 'omero_roi_importer_preview' %}">
+    {% csrf_token %}
+    <div class="field">
+      <label for="obj_id"><strong>Image ID</strong></label><br/>
+      <input type="text" name="obj_id" id="obj_id" value="{{ obj_id|default:'' }}">
+    </div>
+    <div class="field">
+      <button type="submit" disabled>Preview (not implemented yet)</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
