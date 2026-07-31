@@ -16,62 +16,195 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
-# Scaffolding only - see notes/design.md for the full design (routes, shape
-# table, provenance check) to implement here. Not part of the published
-# package (notes/ is gitignored), so the design lives there as the source of
-# truth for picking this back up.
+import json
 
+from defusedxml.ElementTree import ParseError
+from omero.model import ImageI, RoiI
 from omeroweb.webclient.decorators import login_required, render_response
 
-VALID_TYPES = ("Image",)
+from .provenance import check_provenance
+from .shapes import build_shape
+from .xml_parser import parse_ome_xml
+
+
+def _base_context(obj_id=""):
+    return {
+        "template": "omero_roi_importer/index.html",
+        "obj_id": obj_id,
+    }
+
+
+def _get_target_image(conn, obj_id):
+    """Returns (image, error_message) - error_message is None on success.
+    Uses the request's own conn (not root), so OMERO's own permissions
+    apply naturally: an Image the current user can't see is indistinguishable
+    from one that doesn't exist, same as the rest of OMERO.web."""
+    if not obj_id or not str(obj_id).strip().isdigit():
+        return None, "Please provide a valid numeric Image ID."
+    image = conn.getObject("Image", int(obj_id))
+    if image is None:
+        return None, (
+            "Image %s not found (or you don't have access to it)."
+            % obj_id
+        )
+    return image, None
 
 
 @login_required()
 @render_response()
 def index(request, conn=None, **kwargs):
-    """Bare form: target Image ID + OME-XML file upload.
-
-    TODO: pre-fill obj_id from "Open with..." (see openwith.js), same
-    pattern as omero_duplicator's index().
-    """
-    context = {"template": "omero_roi_importer/index.html"}
+    """Bare form: target Image ID + OME-XML file upload + optional source
+    file for the provenance hash check."""
+    context = _base_context()
+    # Pre-fill from an "Open with ROI Importer" launch (see
+    # static/omero_roi_importer/openwith.js) - unlike omero_duplicator's
+    # equivalent, openwith.js here only ever sends obj_id, no obj_type,
+    # since this plugin only ever targets a single Image.
+    obj_id = request.GET.get("obj_id", "")
+    if obj_id:
+        context["obj_id"] = obj_id
     return context
 
 
 @login_required()
 @render_response()
 def preview_rois(request, conn=None, **kwargs):
-    """Parse the uploaded OME-XML server-side (no OMERO writes), render the
-    review/edit table.
+    """Parses the uploaded OME-XML server-side (no OMERO writes yet),
+    renders the review/edit table - one row per parsed shape, each with
+    its full geometry round-tripped as a hidden JSON field so /commit
+    doesn't need to re-parse the original file or hold server-side
+    session state."""
+    obj_id = request.POST.get("obj_id", "").strip()
+    context = _base_context(obj_id)
 
-    TODO:
-    - Parse each <ROI>/shape per notes/design.md's shape-type table.
-    - Flag unsupported shape types (Include unchecked+disabled), never drop
-      silently.
-    - Provenance check: if a source file is provided, hash it and compare
-      against the target Image's OriginalFile.hash (see design notes -
-      confirmed working via a direct HQL query against a real image this
-      session). Otherwise fall back to the filename-number heuristic.
-    - Round-trip parsed geometry as hidden form fields per row so /commit
-      doesn't need session state.
-    """
-    context = {"template": "omero_roi_importer/index.html"}
+    image, error = _get_target_image(conn, obj_id)
+    if error:
+        context["error"] = error
+        return context
+
+    xml_file = request.FILES.get("xml_file")
+    if xml_file is None:
+        context["error"] = "Please choose an OME-XML file to upload."
+        return context
+
+    try:
+        rows = parse_ome_xml(xml_file.read())
+    except ParseError as exc:
+        context["error"] = "Could not parse this file as XML: %s" % exc
+        return context
+
+    if not rows:
+        context["error"] = "No <ROI> elements found in this file."
+        return context
+
+    source_file = request.FILES.get("source_file")
+    context["provenance"] = check_provenance(
+        conn, image, xml_file.name, source_file
+    )
+
+    preview_rows = []
+    for idx, row in enumerate(rows):
+        preview_rows.append({
+            "idx": idx,
+            "roi_id": row["roi_id"],
+            "shape_type": row["shape_type"],
+            "supported": row["supported"],
+            "label": row["label"],
+            "description": row["description"],
+            "summary": row["summary"],
+            "geometry_json": json.dumps(row["geometry"]),
+        })
+
+    context["rows"] = preview_rows
+    context["image_name"] = image.getName()
     return context
 
 
 @login_required()
 @render_response()
 def commit_rois(request, conn=None, **kwargs):
-    """Create one omero.model.RoiI + shape per row still marked Include,
+    """Creates one omero.model.RoiI + shape per row still marked Include,
     using each row's (possibly-edited) label and hidden geometry fields.
+    Built as one batch (saveArray) rather than saving each row
+    individually - either everything is written, or nothing is, rather
+    than risking a partially-imported set on a mid-batch error."""
+    obj_id = request.POST.get("obj_id", "").strip()
+    context = _base_context(obj_id)
 
-    TODO:
-    - Build the right shape class per row's shape-type (see design notes).
-    - Use the request's own conn (not root) so OMERO's own permissions
-      apply naturally - confirmed as the intended approach, matching
-      omero_duplicator's own views.
-    - Report success/error the same way omero_duplicator's run_duplicate()
-      does.
-    """
-    context = {"template": "omero_roi_importer/index.html"}
+    image, error = _get_target_image(conn, obj_id)
+    if error:
+        context["error"] = error
+        return context
+
+    # Without this, saving a brand-new object while the session's group
+    # context is anything other than one specific real group (e.g. root's
+    # default "cross-group" context) fails server-side with "DUMMY
+    # permissions are not intended for copying" - confirmed against a
+    # real save this session. New ROIs/shapes belong in the same group as
+    # the Image they're attached to.
+    conn.SERVICE_OPTS.setOmeroGroup(image.getDetails().getGroup().getId())
+
+    row_ids = request.POST.getlist("row_id")
+    rois_to_save = []
+    skipped_unsupported = 0
+
+    for row_id in row_ids:
+        if request.POST.get("include_%s" % row_id) != "1":
+            continue
+
+        shape_type = request.POST.get("shape_type_%s" % row_id, "")
+        label = request.POST.get("label_%s" % row_id, "").strip()
+        geometry_raw = request.POST.get("geometry_%s" % row_id, "{}")
+
+        try:
+            geometry = json.loads(geometry_raw)
+        except ValueError:
+            context["error"] = (
+                "Corrupted row data (row %s) - please re-upload and "
+                "preview again." % row_id
+            )
+            return context
+
+        # Defense in depth: the template disables Include for unsupported
+        # shape types, but never trust that a client actually respected
+        # that - build_shape() would raise KeyError for anything not in
+        # shapes.SHAPE_BUILDERS anyway, this just skips it cleanly with a
+        # count instead of failing the whole batch.
+        try:
+            shape = build_shape(shape_type, geometry, label)
+        except KeyError:
+            skipped_unsupported += 1
+            continue
+
+        roi = RoiI()
+        roi.setImage(ImageI(image.getId(), False))
+        roi.addShape(shape)
+        rois_to_save.append(roi)
+
+    if not rois_to_save:
+        if skipped_unsupported:
+            context["error"] = (
+                "Nothing to import - every included row had an "
+                "unsupported shape type."
+            )
+        else:
+            context["error"] = (
+                "Nothing to import - no rows were marked Include."
+            )
+        return context
+
+    try:
+        conn.getUpdateService().saveArray(rois_to_save, conn.SERVICE_OPTS)
+    except Exception as exc:
+        context["error"] = "OMERO couldn't save these ROIs: %s" % exc
+        return context
+
+    context["success"] = "Imported %d ROI(s) into Image %s (%s)." % (
+        len(rois_to_save), image.getId(), image.getName(),
+    )
+    if skipped_unsupported:
+        context["success"] += (
+            " %d row(s) skipped (unsupported shape type)."
+            % skipped_unsupported
+        )
     return context

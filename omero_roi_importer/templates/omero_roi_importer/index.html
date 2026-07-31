@@ -1,38 +1,158 @@
-{% extends "webclient/base/base_container.html" %}
+{% extends "webgateway/base/base_header.html" %}
 
 {% block title %}ROI Importer{% endblock %}
 
-{% block center %}
+{% block content %}
 <style>
   .roi-importer-wrap {
     padding: 1.5rem;
-    max-width: 640px;
+    max-width: 900px;
   }
   .roi-importer-wrap .field {
     margin-bottom: 0.85rem;
+  }
+  .roi-importer-message {
+    padding: 0.85rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    white-space: pre-line;
+  }
+  .roi-importer-message.success,
+  .roi-importer-message.match,
+  .roi-importer-message.heuristic_match {
+    background: #eaf6ec;
+    border: 1px solid #bfe3c6;
+    color: #1e4620;
+  }
+  .roi-importer-message.error {
+    background: #fdecea;
+    border: 1px solid #f5c2c0;
+    color: #611a15;
+  }
+  .roi-importer-message.mismatch,
+  .roi-importer-message.heuristic_mismatch {
+    background: #fff6e0;
+    border: 1px solid #f0dca0;
+    color: #6b4e00;
+  }
+  .roi-importer-message.unknown {
+    background: #eef3fb;
+    border: 1px solid #c9d9f0;
+    color: #1a3a63;
+  }
+  .roi-importer-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+  }
+  .roi-importer-table th,
+  .roi-importer-table td {
+    padding: 0.5rem;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+    vertical-align: top;
+  }
+  .roi-importer-table tr.unsupported {
+    opacity: 0.55;
+  }
+  .roi-importer-label-input {
+    width: 100%;
+    box-sizing: border-box;
   }
 </style>
 
 <div class="roi-importer-wrap">
   <h1>Import ROIs from OME-XML</h1>
   <p>
-    Under development - upload/preview/commit not implemented yet.
-    See <code>notes/design.md</code> for the planned review-table flow.
+    Parses an OME-XML file's ROIs, lets you review and edit before
+    anything is written to OMERO.
   </p>
 
-  {# TODO: real form - target Image ID, OME-XML file, optional source file
-     for the provenance hash check - posting to omero_roi_importer_preview.
-     See notes/design.md for the full field list and the preview/commit
-     table design. #}
-  <form method="post" action="{% url 'omero_roi_importer_preview' %}">
-    {% csrf_token %}
-    <div class="field">
-      <label for="obj_id"><strong>Image ID</strong></label><br/>
-      <input type="text" name="obj_id" id="obj_id" value="{{ obj_id|default:'' }}">
-    </div>
-    <div class="field">
-      <button type="submit" disabled>Preview (not implemented yet)</button>
-    </div>
-  </form>
+  {% if error %}
+    <div class="roi-importer-message error">{{ error }}</div>
+  {% endif %}
+  {% if success %}
+    <div class="roi-importer-message success">{{ success }}</div>
+  {% endif %}
+
+  {% if rows %}
+    {% if provenance %}
+      <div class="roi-importer-message {{ provenance.status }}">{{ provenance.message }}</div>
+    {% endif %}
+
+    <p>
+      Target: Image {{ obj_id }} ({{ image_name }}) -
+      {{ rows|length }} row(s) parsed.
+    </p>
+
+    <form method="post" action="{% url 'omero_roi_importer_commit' %}">
+      {% csrf_token %}
+      <input type="hidden" name="obj_id" value="{{ obj_id }}">
+      <table class="roi-importer-table">
+        <thead>
+          <tr>
+            <th>Include</th>
+            <th>Label</th>
+            <th>Type</th>
+            <th>Geometry</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr class="{% if not row.supported %}unsupported{% endif %}">
+            <td>
+              <input type="hidden" name="row_id" value="{{ row.idx }}">
+              <input type="hidden" name="shape_type_{{ row.idx }}" value="{{ row.shape_type }}">
+              <input type="hidden" name="geometry_{{ row.idx }}" value='{{ row.geometry_json }}'>
+              <input
+                type="checkbox"
+                name="include_{{ row.idx }}"
+                value="1"
+                {% if row.supported %}checked{% else %}disabled{% endif %}>
+            </td>
+            <td>
+              <input
+                type="text"
+                class="roi-importer-label-input"
+                name="label_{{ row.idx }}"
+                value="{{ row.label }}">
+            </td>
+            <td>{{ row.shape_type }}{% if not row.supported %} (unsupported){% endif %}</td>
+            <td>{{ row.summary }}</td>
+            <td>{{ row.description }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <button type="submit">Commit selected ROIs</button>
+    </form>
+  {% else %}
+    <form method="post" action="{% url 'omero_roi_importer_preview' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="field">
+        <label for="obj_id"><strong>Image ID</strong></label><br/>
+        <input type="text" name="obj_id" id="obj_id" value="{{ obj_id|default:'' }}" placeholder="e.g. 51">
+      </div>
+      <div class="field">
+        <label for="xml_file"><strong>OME-XML annotations file</strong></label><br/>
+        <input type="file" name="xml_file" id="xml_file" accept=".xml">
+      </div>
+      <div class="field">
+        <label for="source_file">Original source slide file (optional, for provenance check)</label><br/>
+        <input type="file" name="source_file" id="source_file">
+        <br/>
+        <small>
+          If provided, its hash is compared against the target Image's
+          stored file - the strongest way to confirm this XML belongs to
+          that Image. Skip it and a weaker filename-based check is used
+          instead.
+        </small>
+      </div>
+      <div class="field">
+        <button type="submit">Preview</button>
+      </div>
+    </form>
+  {% endif %}
 </div>
 {% endblock %}

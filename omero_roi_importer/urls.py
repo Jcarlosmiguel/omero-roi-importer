@@ -22,6 +22,10 @@ from . import views
 
 urlpatterns = [
     re_path(r"^$", views.index, name="omero_roi_importer_index"),
-    re_path(r"^preview$", views.preview_rois, name="omero_roi_importer_preview"),
-    re_path(r"^commit$", views.commit_rois, name="omero_roi_importer_commit"),
+    re_path(
+        r"^preview$", views.preview_rois, name="omero_roi_importer_preview"
+    ),
+    re_path(
+        r"^commit$", views.commit_rois, name="omero_roi_importer_commit"
+    ),
 ]

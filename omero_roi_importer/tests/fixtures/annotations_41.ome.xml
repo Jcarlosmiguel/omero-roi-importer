@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.openmicroscopy.org/Schemas/OME/2016-06 http://www.openmicroscopy.org/Schemas/OME/2016-06/ome.xsd">
+  <ROI ID="ROI:0" Name="Annotation 21965 (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:0" Text="Annotation 21965 (marked invisible in dih)" StrokeColor="16711935" Points="29477.0546875,6721.6708984375 29964.0078125,6087.060546875"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:1" Name="Annotation 21970 (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:1" Text="Annotation 21970 (marked invisible in dih)" StrokeColor="16711935" Points="32202.73828125,8866.095703125 32862.09375,8336.44921875"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:2" Name="Arrow: Annotation 21962 (marked invisible in dih)">
+    <Description>Arrow: start (11440, 6035) -&gt; end (11627, 5916)</Description>
+    <Union>
+      <Line ID="Shape:2" Text="Arrow: Annotation 21962 (marked invisible in dih)" StrokeColor="16711935" X1="33586.31405727449" Y1="10871.77231954996" X2="34173.79996013378" Y2="10497.917654094043" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:3" Name="Annotation 21968 (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:3" Text="Annotation 21968 (marked invisible in dih)" StrokeColor="16711935" Points="27368.15625,20554.384765625 37540.75,15155.521484375"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:4" Name="Arrow: Stratum spinosum cell (marked invisible in dih)">
+    <Description>Arrow: start (52923, 26587) -&gt; end (53119, 26576)</Description>
+    <Union>
+      <Line ID="Shape:4" Text="Arrow: Stratum spinosum cell (marked invisible in dih)" StrokeColor="16711935" X1="38690.18075352239" Y1="12531.421304421514" X2="38842.18762062536" Y2="12522.89030677798" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:5" Name="Epitrichial sweat gland fundus (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:5" Text="Epitrichial sweat gland fundus (marked invisible in dih)" StrokeColor="16711935" Points="32562.140625,7943.767578125 33941.3203125,7670.4453125"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:6" Name="Arrow: Annotation 21960 (marked invisible in dih)">
+    <Description>Arrow: start (1704, 1022) -&gt; end (1972, 1232)</Description>
+    <Union>
+      <Line ID="Shape:6" Text="Arrow: Annotation 21960 (marked invisible in dih)" StrokeColor="16711935" X1="31003.575489925483" Y1="11918.714877173614" X2="36249.954733646155" Y2="16029.683687551755" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:7" Name="Arrow: Annotation 21959 (marked invisible in dih)">
+    <Description>Arrow: start (10806, 5604) -&gt; end (10715, 5683)</Description>
+    <Union>
+      <Line ID="Shape:7" Text="Arrow: Annotation 21959 (marked invisible in dih)" StrokeColor="16711935" X1="38465.40528880723" Y1="13080.975313573545" X2="38121.65497589945" Y2="13379.39591488909" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:8" Name="Arrow: Annotation 21967 (marked invisible in dih)">
+    <Description>Arrow: start (3030, 1111) -&gt; end (3282, 1150)</Description>
+    <Union>
+      <Line ID="Shape:8" Text="Arrow: Annotation 21967 (marked invisible in dih)" StrokeColor="16711935" X1="26596.521352552878" Y1="2527.191162602723" X2="29004.287484844404" Y2="2899.8216354573633" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:9" Name="Exits of three hair follicles (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:9" Text="Exits of three hair follicles (marked invisible in dih)" StrokeColor="16711935" Points="42404.9296875,11152.3125 44552.48046875,13354.6484375"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:10" Name="Smooth muscle bands (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:10" Text="Smooth muscle bands (marked invisible in dih)" StrokeColor="16711935" Points="21135.33203125,8853.40234375 19874.5,7941.3994140625"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:11" Name="Arrow: Annotation 21969 (marked invisible in dih)">
+    <Description>Arrow: start (7352, 3796) -&gt; end (7278, 3640)</Description>
+    <Union>
+      <Line ID="Shape:11" Text="Arrow: Annotation 21969 (marked invisible in dih)" StrokeColor="16711935" X1="37380.30221748077" Y1="12427.69793492342" X2="36980.36500800123" Y2="11584.587060885471" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:12" Name="Arrow: Stratum basale (marked invisible in dih)">
+    <Description>Arrow: start (25106, 16601) -&gt; end (24921, 16584)</Description>
+    <Union>
+      <Line ID="Shape:12" Text="Arrow: Stratum basale (marked invisible in dih)" StrokeColor="16711935" X1="31840.648743110643" Y1="14522.744992606542" X2="31588.67670385806" Y2="14499.590805215761" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:13" Name="Arrow: Annotation 21963 (marked invisible in dih)">
+    <Description>Arrow: start (11178, 5789) -&gt; end (10929, 5642)</Description>
+    <Union>
+      <Line ID="Shape:13" Text="Arrow: Annotation 21963 (marked invisible in dih)" StrokeColor="16711935" X1="32763.20546610264" Y1="10098.929901884789" X2="31980.938140904967" Y2="9637.10943279219" MarkerStart="Arrow"/>
+    </Union>
+  </ROI>
+  <ROI ID="ROI:14" Name="Annotation 21961 (marked invisible in dih)">
+
+    <Union>
+      <Polyline ID="Shape:14" Text="Annotation 21961 (marked invisible in dih)" StrokeColor="16711935" Points="34146.4140625,12748.73046875 34793.04296875,11082.705078125"/>
+    </Union>
+  </ROI>
+</OME>

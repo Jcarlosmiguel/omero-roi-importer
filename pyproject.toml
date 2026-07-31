@@ -22,12 +22,20 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 requires-python = ">= 3.9"
+dependencies = ["defusedxml"]
 
 [project.urls]
 Repository = "https://github.com/Jcarlosmiguel/omero-roi-importer"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "pytest-django", "pytest-mock"]
 
 [tool.setuptools.packages.find]
 include = ["omero_roi_importer*"]
+
+[tool.pytest.ini_options]
+# See omero-duplicator's own pyproject.toml for why this is needed - the
+# CI harness both pip-installs this package into site-packages and runs
+# pytest from the separate git checkout, which collides under pytest's
+# default import mode.
+addopts = "--import-mode=importlib"
