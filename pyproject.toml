@@ -10,7 +10,7 @@ authors = [{name = "Joao Miguel"}]
 license = {file = "LICENSE"}
 keywords = ["omero", "omero-web"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Plugins",
     "Framework :: Django",
     "Intended Audience :: Developers",

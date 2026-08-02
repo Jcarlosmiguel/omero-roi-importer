@@ -37,6 +37,16 @@
   without first setting `conn.SERVICE_OPTS.setOmeroGroup(...)` to the
   target Image's own group fails server-side ("DUMMY permissions are
   not intended for copying").
-- Not yet on GitHub / PyPI - local development only for now, wired into
-  this machine's own `omero-mvls` deployment by hand (`omero_config/
-  extraweb.omero`) for testing.
+- Pushed to GitHub and baked into the `omero-mvls` deployment's own
+  `omeroweb` Dockerfile (installed via pip from GitHub at image-build
+  time, alongside omero-duplicator), registered in `omero_config/
+  extraweb.omero` - not just a manual/local wiring anymore. Not yet on
+  PyPI.
+- Security review (Claude Opus): no critical findings. Confirmed
+  `defusedxml` is configured correctly (external entities and
+  entity-expansion both rejected), every view enforces OMERO's own
+  permissions via the request's own session, no injection/traversal/
+  secrets issues. One real finding worth fixing: `preview_rois` reads
+  the entire uploaded file into memory with no size limit - a large
+  upload could exhaust server memory (authenticated DoS, not a data
+  compromise).
