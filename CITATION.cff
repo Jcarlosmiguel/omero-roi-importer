@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "omero-roi-importer"
+version: "0.1.0"
+date-released: "2026-08-02"
+authors:
+  - family-names: "Miguel"
+    given-names: "J Carlos"
+    orcid: "https://orcid.org/0000-0002-3371-5630"
+    affiliation: "Glasgow Dental School, University of Glasgow"
+license: "AGPL-3.0-or-later"
+repository-code: "https://github.com/Jcarlosmiguel/omero-roi-importer"
+url: "https://github.com/Jcarlosmiguel/omero-roi-importer"
+abstract: "An OMERO.web plugin that bulk-imports regions of interest from an OME-XML file into a target OMERO Image, with an editable review table and an all-or-nothing batch commit before anything is written to OMERO."
+keywords:
+  - OMERO
+  - "regions of interest"
+  - ROI
+  - "OME-XML"
+  - "image annotation"
+  - "virtual microscopy"
+  - histology
+  - "digital pathology"

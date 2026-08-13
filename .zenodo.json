@@ -1,0 +1,26 @@
+{
+    "upload_type": "software",
+    "title": "omero-roi-importer: bulk import of regions of interest into OMERO",
+    "version": "0.1.0",
+    "language": "eng",
+    "access_right": "open",
+    "license": "agpl-3.0",
+    "creators": [
+        {
+            "name": "Miguel, J Carlos",
+            "orcid": "0000-0002-3371-5630",
+            "affiliation": "Glasgow Dental School, University of Glasgow"
+        }
+    ],
+    "keywords": [
+        "OMERO",
+        "regions of interest",
+        "ROI",
+        "OME-XML",
+        "image annotation",
+        "virtual microscopy",
+        "histology",
+        "digital pathology"
+    ],
+    "description": "<p>omero-roi-importer transfers regions of interest &mdash; the outlines and markers that identify structures within a microscopy slide &mdash; into OMERO, the open-source platform used to store and share digital slide images. Annotations prepared elsewhere can be applied in bulk to images already held in OMERO, rather than redrawn by hand one at a time.</p><p><strong>Why it was needed.</strong> Teaching and research collections frequently arrive with annotation data held separately from the images themselves, in a structured file format that OMERO does not ingest directly. Reproducing those annotations manually is prohibitive at collection scale, and the alternative &mdash; discarding them &mdash; loses expert curatorial work that may have taken years to accumulate.</p><ul><li><strong>Review before committing.</strong> Every annotation found in the uploaded file is shown in an editable table &mdash; label, shape and description &mdash; with each one individually included or excluded before anything is written to OMERO.</li><li><strong>All-or-nothing commit.</strong> The selected annotations are written as a single batch, so an error partway through never leaves an image with only some of its annotations imported.</li><li><strong>Integrated into the existing interface.</strong> An image can be opened directly with the importer from the standard browsing tree.</li><li><strong>Respects existing permissions.</strong> It runs under the requesting user's own session, never an administrator connection.</li></ul><p>Developed at Glasgow Dental School, University of Glasgow, in support of the MVLS virtual microscopy teaching platform.</p>"
+}
