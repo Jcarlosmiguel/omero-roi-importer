@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Limits on what one request can ask for: the annotations file is capped
+  (20 MB by default), as is the number of shapes in one import (5000 by
+  default), with an optional cap on the source file used for the hash
+  check. Set `OMERO_ROI_IMPORTER_MAX_XML_MB`,
+  `OMERO_ROI_IMPORTER_MAX_ROWS` and `OMERO_ROI_IMPORTER_MAX_SOURCE_MB`
+  in OMERO.web's environment to change them.
+- Files using XML entity or external references are refused with a clear
+  message instead of an error page.
+- A row whose geometry is missing or not numeric now stops the import
+  with a message, rather than being counted as an unsupported shape or
+  raising an error.
+- When OMERO refuses a save, the page says so and the detail goes to the
+  server log instead of being shown to the user.
+- Image IDs written with non-ASCII digits are refused cleanly.
+
 - Full upload -> preview/edit -> commit flow implemented:
   - Parses an OME-XML file's ROIs (`xml_parser.py`, using `defusedxml`
     against entity-expansion attacks since this handles files uploaded
@@ -37,12 +52,10 @@
   without first setting `conn.SERVICE_OPTS.setOmeroGroup(...)` to the
   target Image's own group fails server-side ("DUMMY permissions are
   not intended for copying").
-- Pushed to GitHub and baked into the `omero-mvls` deployment's own
-  `omeroweb` Dockerfile (installed via pip from GitHub at image-build
-  time, alongside omero-duplicator), registered in `omero_config/
-  extraweb.omero` - not just a manual/local wiring anymore. Not yet on
-  PyPI.
-- Security review (Claude Opus): no critical findings. Confirmed
+- Installable with pip straight from the repository alongside other
+  OMERO.web plugins and registered through OMERO.web's usual app
+  configuration. Not yet on PyPI.
+- Security review: no critical findings. Confirmed
   `defusedxml` is configured correctly (external entities and
   entity-expansion both rejected), every view enforces OMERO's own
   permissions via the request's own session, no injection/traversal/

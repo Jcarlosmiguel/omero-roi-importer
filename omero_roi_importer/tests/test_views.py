@@ -58,8 +58,10 @@ class FakeUploadedFile:
         self._data = data
         self.name = name
 
-    def read(self):
-        return self._data
+        self.size = len(data)
+
+    def read(self, size=-1):
+        return self._data if size is None or size < 0 else self._data[:size]
 
 
 class FakeRequest:
@@ -298,4 +300,107 @@ def test_commit_reports_save_failure():
         "include_0": "1",
     }))
     context = raw_commit_rois(request, conn=conn)
-    assert "server exploded" in context["error"]
+    # The page says the save failed; the server's own message stays in
+    # the log.
+    assert "couldn't save" in context["error"]
+    assert "server exploded" not in context["error"]
+
+
+# --- limits and error handling ------------------------------------------
+
+def _preview(xml_bytes, monkeypatch=None, files_extra=None):
+    conn = MagicMock()
+    conn.getObject.return_value = fake_image()
+    files = {"xml_file": FakeUploadedFile(xml_bytes)}
+    files.update(files_extra or {})
+    request = FakeRequest(post_params=make_post({"obj_id": "51"}), files=files)
+    return raw_preview_rois(request, conn=conn)
+
+
+def test_image_id_with_non_ascii_digits_is_rejected_not_crashed():
+    conn = MagicMock()
+    request = FakeRequest(post_params=make_post({"obj_id": "\u00b2"}))
+    context = raw_preview_rois(request, conn=conn)
+    assert "valid numeric" in context["error"]
+    conn.getObject.assert_not_called()
+
+
+def test_preview_rejects_oversized_xml(monkeypatch):
+    monkeypatch.setattr(views, "MAX_XML_BYTES", 64)
+    context = _preview(FIXTURE_ROWS_XML_B)
+    assert "larger than" in context["error"]
+    assert "rows" not in context
+
+
+def test_preview_rejects_oversized_source_file(monkeypatch):
+    monkeypatch.setattr(views, "MAX_SOURCE_BYTES", 4)
+    context = _preview(
+        FIXTURE_ROWS_XML_B,
+        files_extra={"source_file": FakeUploadedFile(b"0123456789")},
+    )
+    assert "source file is larger" in context["error"]
+
+
+def test_preview_rejects_too_many_shapes(monkeypatch):
+    monkeypatch.setattr(views, "MAX_ROWS", 1)
+    context = _preview(FIXTURE_ROWS_XML_B)
+    assert "limit" in context["error"]
+
+
+def test_preview_reports_entity_expansion_cleanly():
+    bomb = b"""<?xml version="1.0"?>
+<!DOCTYPE lolz [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>
+<OME><ROI ID="ROI:0" Name="&b;"><Union><Point X="1" Y="2"/></Union></ROI></OME>"""
+    context = _preview(bomb)
+    assert "not accepted" in context["error"]
+    assert "rows" not in context
+
+
+def _commit(fields, monkeypatch=None):
+    conn = MagicMock()
+    conn.getObject.return_value = fake_image()
+    request = FakeRequest(post_params=make_post(fields))
+    return raw_commit_rois(request, conn=conn), conn
+
+
+def test_commit_rejects_too_many_rows(monkeypatch):
+    monkeypatch.setattr(views, "MAX_ROWS", 2)
+    context, conn = _commit({"obj_id": "51", "row_id": ["0", "1", "2"]})
+    assert "Too many rows" in context["error"]
+    conn.getUpdateService.return_value.saveArray.assert_not_called()
+
+
+def test_commit_rejects_geometry_that_is_not_an_object():
+    context, conn = _commit({
+        "obj_id": "51", "row_id": ["0"], "include_0": "1",
+        "shape_type_0": "Point", "label_0": "x", "geometry_0": "[1, 2]",
+    })
+    assert "Corrupted row data" in context["error"]
+    conn.getUpdateService.return_value.saveArray.assert_not_called()
+
+
+def test_commit_rejects_missing_or_non_numeric_geometry():
+    for geometry in ({"X": "1"}, {"X": "abc", "Y": "2"}, {"X": None, "Y": "2"}):
+        context, conn = _commit({
+            "obj_id": "51", "row_id": ["0"], "include_0": "1",
+            "shape_type_0": "Point", "label_0": "x",
+            "geometry_0": json.dumps(geometry),
+        })
+        assert "Corrupted row data" in context["error"], geometry
+        conn.getUpdateService.return_value.saveArray.assert_not_called()
+
+
+def test_commit_save_failure_does_not_show_server_detail():
+    conn = MagicMock()
+    conn.getObject.return_value = fake_image()
+    conn.getUpdateService.return_value.saveArray.side_effect = RuntimeError(
+        "internal detail /srv/path"
+    )
+    request = FakeRequest(post_params=make_post({
+        "obj_id": "51", "row_id": ["0"], "include_0": "1",
+        "shape_type_0": "Point", "label_0": "x",
+        "geometry_0": json.dumps({"X": "1", "Y": "2"}),
+    }))
+    context = raw_commit_rois(request, conn=conn)
+    assert "couldn't save" in context["error"]
+    assert "internal detail" not in context["error"]

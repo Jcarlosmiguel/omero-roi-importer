@@ -100,10 +100,12 @@ in the webclient tree (pre-fills the Image ID).
 
 ## Known limitations
 
-- No upload size limit is currently enforced on the client or server
-  side - a very large file can use significant server memory while being
-  parsed. Fine for realistic annotation files (typically well under a
-  few MB), but not yet hardened against a deliberately oversized upload.
+- Upload limits: the annotations file may be up to 20 MB and one import
+  may hold up to 5000 shapes. Both can be changed, and a cap added for
+  the optional source file, with the environment variables
+  `OMERO_ROI_IMPORTER_MAX_XML_MB`, `OMERO_ROI_IMPORTER_MAX_ROWS` and
+  `OMERO_ROI_IMPORTER_MAX_SOURCE_MB` (0 means no cap) set for OMERO.web.
+  The web server's own request-size limit still applies on top.
 - Only the shape types listed under Features are supported; unrecognised
   types are shown but can't be included.
 - Not yet published to PyPI - installation is directly from GitHub (see

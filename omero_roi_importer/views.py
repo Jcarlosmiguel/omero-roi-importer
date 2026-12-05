@@ -17,14 +17,35 @@
 #
 
 import json
+import logging
+import os
 
+from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError
 from omero.model import ImageI, RoiI
 from omeroweb.webclient.decorators import login_required, render_response
 
 from .provenance import check_provenance
-from .shapes import build_shape
+from .shapes import SHAPE_BUILDERS, build_shape
 from .xml_parser import parse_ome_xml
+
+logger = logging.getLogger(__name__)
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+# Limits on what one request may ask the server to do. An annotations file
+# is text and is read into memory whole, so it gets a firm cap. The optional
+# source file is only hashed in chunks; 0 means no limit beyond the web
+# server's own request-size limit.
+MAX_XML_BYTES = _env_int("OMERO_ROI_IMPORTER_MAX_XML_MB", 20) * 1024 * 1024
+MAX_SOURCE_BYTES = _env_int("OMERO_ROI_IMPORTER_MAX_SOURCE_MB", 0) * 1024 * 1024
+MAX_ROWS = _env_int("OMERO_ROI_IMPORTER_MAX_ROWS", 5000)
 
 
 def _base_context(obj_id=""):
@@ -39,7 +60,10 @@ def _get_target_image(conn, obj_id):
     Uses the request's own conn (not root), so OMERO's own permissions
     apply naturally: an Image the current user can't see is indistinguishable
     from one that doesn't exist, same as the rest of OMERO.web."""
-    if not obj_id or not str(obj_id).strip().isdigit():
+    obj_id = str(obj_id or "").strip()
+    # isdigit() alone also accepts characters such as superscript digits,
+    # which int() then rejects.
+    if not (obj_id.isascii() and obj_id.isdigit()) or len(obj_id) > 18:
         return None, "Please provide a valid numeric Image ID."
     image = conn.getObject("Image", int(obj_id))
     if image is None:
@@ -87,17 +111,52 @@ def preview_rois(request, conn=None, **kwargs):
         context["error"] = "Please choose an OME-XML file to upload."
         return context
 
+    if xml_file.size > MAX_XML_BYTES:
+        context["error"] = (
+            "This annotations file is larger than the %d MB limit."
+            % (MAX_XML_BYTES // (1024 * 1024))
+        )
+        return context
+
+    source_file = request.FILES.get("source_file")
+    if (
+        source_file is not None
+        and MAX_SOURCE_BYTES
+        and source_file.size > MAX_SOURCE_BYTES
+    ):
+        context["error"] = (
+            "The source file is larger than the %d MB limit."
+            % (MAX_SOURCE_BYTES // (1024 * 1024))
+        )
+        return context
+
     try:
-        rows = parse_ome_xml(xml_file.read())
+        rows = parse_ome_xml(xml_file.read(MAX_XML_BYTES + 1))
     except ParseError as exc:
         context["error"] = "Could not parse this file as XML: %s" % exc
+        return context
+    except DefusedXmlException:
+        context["error"] = (
+            "This file uses XML features that are not accepted here "
+            "(entity or external references)."
+        )
+        return context
+    except (ValueError, TypeError, AttributeError):
+        logger.exception("Unexpected failure reading an annotations file")
+        context["error"] = "This file could not be read as OME-XML."
         return context
 
     if not rows:
         context["error"] = "No <ROI> elements found in this file."
         return context
 
-    source_file = request.FILES.get("source_file")
+    if len(rows) > MAX_ROWS:
+        context["error"] = (
+            "This file contains %d shapes; the limit for one import is %d."
+            % (len(rows), MAX_ROWS)
+        )
+        return context
+
     context["provenance"] = check_provenance(
         conn, image, xml_file.name, source_file
     )
@@ -145,6 +204,12 @@ def commit_rois(request, conn=None, **kwargs):
     conn.SERVICE_OPTS.setOmeroGroup(image.getDetails().getGroup().getId())
 
     row_ids = request.POST.getlist("row_id")
+    if len(row_ids) > MAX_ROWS:
+        context["error"] = (
+            "Too many rows in one import (%d; the limit is %d)."
+            % (len(row_ids), MAX_ROWS)
+        )
+        return context
     rois_to_save = []
     skipped_unsupported = 0
 
@@ -156,13 +221,17 @@ def commit_rois(request, conn=None, **kwargs):
         label = request.POST.get("label_%s" % row_id, "").strip()
         geometry_raw = request.POST.get("geometry_%s" % row_id, "{}")
 
+        corrupted = (
+            "Corrupted row data (row %s) - please re-upload and "
+            "preview again." % row_id
+        )
         try:
             geometry = json.loads(geometry_raw)
         except ValueError:
-            context["error"] = (
-                "Corrupted row data (row %s) - please re-upload and "
-                "preview again." % row_id
-            )
+            context["error"] = corrupted
+            return context
+        if not isinstance(geometry, dict):
+            context["error"] = corrupted
             return context
 
         # Defense in depth: the template disables Include for unsupported
@@ -170,11 +239,18 @@ def commit_rois(request, conn=None, **kwargs):
         # that - build_shape() would raise KeyError for anything not in
         # shapes.SHAPE_BUILDERS anyway, this just skips it cleanly with a
         # count instead of failing the whole batch.
-        try:
-            shape = build_shape(shape_type, geometry, label)
-        except KeyError:
+        if shape_type not in SHAPE_BUILDERS:
             skipped_unsupported += 1
             continue
+
+        # A supported shape type with missing or non-numeric geometry is
+        # not "unsupported", it is a damaged row: stop rather than import
+        # a partial set.
+        try:
+            shape = build_shape(shape_type, geometry, label)
+        except (KeyError, ValueError, TypeError):
+            context["error"] = corrupted
+            return context
 
         roi = RoiI()
         roi.setImage(ImageI(image.getId(), False))
@@ -195,8 +271,16 @@ def commit_rois(request, conn=None, **kwargs):
 
     try:
         conn.getUpdateService().saveArray(rois_to_save, conn.SERVICE_OPTS)
-    except Exception as exc:
-        context["error"] = "OMERO couldn't save these ROIs: %s" % exc
+    except Exception:
+        # The full server-side error goes to the log, not to the page.
+        logger.exception(
+            "Saving %d ROI(s) to Image %s failed",
+            len(rois_to_save), image.getId(),
+        )
+        context["error"] = (
+            "OMERO couldn't save these ROIs. Nothing was imported. "
+            "The server log has the details."
+        )
         return context
 
     context["success"] = "Imported %d ROI(s) into Image %s (%s)." % (
