@@ -44,7 +44,9 @@ def _env_int(name, default):
 # source file is only hashed in chunks; 0 means no limit beyond the web
 # server's own request-size limit.
 MAX_XML_BYTES = _env_int("OMERO_ROI_IMPORTER_MAX_XML_MB", 20) * 1024 * 1024
-MAX_SOURCE_BYTES = _env_int("OMERO_ROI_IMPORTER_MAX_SOURCE_MB", 0) * 1024 * 1024
+MAX_SOURCE_BYTES = (
+    _env_int("OMERO_ROI_IMPORTER_MAX_SOURCE_MB", 0) * 1024 * 1024
+)
 MAX_ROWS = _env_int("OMERO_ROI_IMPORTER_MAX_ROWS", 5000)
 
 

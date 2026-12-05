@@ -350,7 +350,8 @@ def test_preview_rejects_too_many_shapes(monkeypatch):
 def test_preview_reports_entity_expansion_cleanly():
     bomb = b"""<?xml version="1.0"?>
 <!DOCTYPE lolz [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>
-<OME><ROI ID="ROI:0" Name="&b;"><Union><Point X="1" Y="2"/></Union></ROI></OME>"""
+<OME><ROI ID="ROI:0" Name="&b;"><Union>
+<Point X="1" Y="2"/></Union></ROI></OME>"""
     context = _preview(bomb)
     assert "not accepted" in context["error"]
     assert "rows" not in context
@@ -380,7 +381,8 @@ def test_commit_rejects_geometry_that_is_not_an_object():
 
 
 def test_commit_rejects_missing_or_non_numeric_geometry():
-    for geometry in ({"X": "1"}, {"X": "abc", "Y": "2"}, {"X": None, "Y": "2"}):
+    bad = ({"X": "1"}, {"X": "abc", "Y": "2"}, {"X": None, "Y": "2"})
+    for geometry in bad:
         context, conn = _commit({
             "obj_id": "51", "row_id": ["0"], "include_0": "1",
             "shape_type_0": "Point", "label_0": "x",
